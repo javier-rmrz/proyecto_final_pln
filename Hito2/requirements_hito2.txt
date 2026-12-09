@@ -1,0 +1,12 @@
+# Dependencias del Hito 2 (sistema RAG). Se suman a las del Hito 1:
+#   pip install -r ../Hito1/requirements_hito1.txt -r requirements_hito2.txt
+sentence-transformers>=5.0   # sentence embeddings y cross-encoder (reranker)
+chromadb>=1.0                # base de datos vectorial persistente
+langdetect>=1.0.9            # idioma de la pregunta (y de la respuesta, en la evaluacion)
+requests>=2.31               # LLM via API de Ollama (local o servidor UC3M)
+pandas>=2.0
+nbformat>=5.9
+
+# LLM generador (pesos abiertos), en local con Ollama:
+#   ollama pull llama3.1:8b
+# o el mismo modelo en el servidor de la UC3M (ver notebook, seccion 0).

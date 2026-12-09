@@ -1,0 +1,9 @@
+método,R@5 en,R@10 en,MRR@10 en,ms/consulta en,R@5 es,R@10 es,MRR@10 es,ms/consulta es
+TF-IDF + coseno (baseline Hito 1),0.5294,0.5294,0.4167,14,0.0,0.0,0.0,17
+BM25 (baseline Hito 1),0.5294,0.5882,0.3933,40,0.0,0.0,0.0,22
+Densa multilingual-e5-base,0.5882,0.7647,0.5268,59,0.1471,0.1471,0.0941,56
+Densa bge-m3,0.7059,0.7647,0.5616,156,0.3235,0.3529,0.2328,158
+Híbrida RRF: BM25 + multilingual-e5-base,0.6176,0.7059,0.4844,110,0.0882,0.2059,0.0508,96
+Híbrida RRF: BM25 + bge-m3,0.6471,0.7059,0.5071,207,0.2059,0.3529,0.1166,196
+Densa bge-m3 + re-ranking (cross-encoder),0.7941,0.8824,0.6272,1384,0.1765,0.2941,0.0996,1585
+Densa bge-m3 + traducción de la consulta (es→en),0.7059,0.7647,0.5616,153,0.6176,0.7647,0.5218,155

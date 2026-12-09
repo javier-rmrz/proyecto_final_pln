@@ -11,3 +11,6 @@ venv/
 *.parquet
 *.zip
 foodcom_raw/
+
+# Hito 2: base vectorial persistente (se reconstruye con el notebook)
+Hito2/index/
