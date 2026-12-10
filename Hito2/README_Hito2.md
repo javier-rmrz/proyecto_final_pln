@@ -21,7 +21,8 @@ Hito2/
 │   ├── chatbot.py             Chatbot RAG: prompt (y variantes), umbral de relevancia, citas, idioma
 │   ├── eval_generation.py     Generación de preguntas, jueces LLM, métricas por requisito, bootstrap y McNemar
 │   ├── validation.py          Elección de k, prompt y umbral con el conjunto de validación
-│   └── rejudge.py             Vuelve a juzgar unos resultados guardados con otro juez (sin regenerar)
+│   ├── rejudge.py             Vuelve a juzgar unos resultados guardados con otro juez (sin regenerar)
+│   └── judge_compare.py       Acuerdo entre jueces (kappa), jueces frente a la revisión manual y BERTScore
 ├── colab/embed_corpus.py      Embeddings del corpus en GPU (Google Colab) para los índices
 ├── data/
 │   ├── queries_es.jsonl       Las 34 consultas del Hito 1 traducidas a mano al español (mismos relevant_ids)
@@ -35,7 +36,8 @@ Hito2/
 │   ├── judge_check_contexto.md  Pregunta, respuesta y fragmentos del contexto de esas 15, para revisarlas
 │   └── judge_check*_v1.*      La revisión de la versión anterior del chatbot (14/15), conservada
 ├── results/                   Tabla de recuperación, traducciones guardadas, respuestas por pregunta
-│   │                          (generation_*.jsonl), judge_sample.csv (la muestra con el veredicto del juez)
+│   │                          (generation_*.jsonl), judge_sample.csv (la muestra con el veredicto del juez),
+│   │                          judge_gemma2-9b.jsonl (segundo juez) y bertscore_xlmr.jsonl
 │   └── validacion/            Resultados de cada configuración en validación
 ├── requirements_hito2.txt
 └── MILESTONE_2.md

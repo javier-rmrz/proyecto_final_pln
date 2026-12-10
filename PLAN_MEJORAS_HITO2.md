@@ -1,33 +1,49 @@
 # Traspaso: estado del proyecto y plan de mejoras del Hito 2
 
-Documento de trabajo (NO versionar). Escrito el 10/12/2026 para continuar en un chat nuevo.
+Documento de trabajo. Escrito el 10/12/2026 para continuar en un chat nuevo. (Se pensó para no versionarlo, pero
+Alejandro lo incluyó en su commit `16c7f09`, junto con `REVISION_BLOQUE2.md`: decisión suya.)
 Leer entero antes de tocar nada.
 
 ---
 
 ## 0. Estado al cerrar el segundo chat (10/12/2026, noche) — EMPEZAR AQUÍ
 
-**Entrega del Hito 2: viernes 11/12/2026 23:59** (`MILESTONE_2.md` + hash del commit). Nada commiteado aún.
+**Entrega del Hito 2: viernes 11/12/2026 23:59** (`MILESTONE_2.md` + hash del commit).
+
+### Qué falta para el Hito 2 (todo es de Alejandro y del grupo; no hace falta el servidor UC3M)
+1. ☐ **Revisar y commitear lo último** (sin commit): §5.4 del notebook (segundo juez `gemma2:9b` y BERTScore) y
+   §6, `rag/judge_compare.py` (nuevo), `results/judge_gemma2-9b.jsonl` y `results/bertscore_xlmr.jsonl` (nuevos),
+   `MILESTONE_2.md`, `README_Hito2.md`, `requirements_hito2.txt` (+ `bert-score`, `scipy`) y este fichero.
+2. ☐ **Decidir con el grupo qué versión del Hito 2 va a `main`.** Jorge tiene en `origin/Jorge` (`dc67134`,
+   `79d7e6b`, 10/12 tarde) otra versión de las mismas mejoras, hecha sobre las respuestas antiguas: 36 preguntas,
+   recetas cortadas a 350 palabras, re-ranking medido pero **no** en el chatbot, Ollama local, revisión del juez
+   14/15. Las dos ramas parten de `3355236` y tocan los mismos 8 ficheros (`MILESTONE_2.md`, `README_Hito2.md`,
+   `hito2_rag.ipynb`, `rag/{chatbot,chunking,eval_generation,llm}.py`, `results/retrieval_metrics.csv`), así que
+   fusionar las dos dará conflictos en todos: hay que elegir una como base. Ojo: las dos tienen
+   `Hito2/results/judge_gemma2-9b.jsonl`, con contenido distinto (Jorge: 36 filas, respuestas antiguas; esta rama:
+   48, respuestas actuales). De la rama de Jorge se podría aprovechar la fila "traducción con `gemma2:9b`" de la
+   tabla de recuperación y la latencia del re-ranking en GPU (~0,1 s), si se quiere.
+3. ☐ **Fusionar en `main` y publicar** (`origin/main` sigue en `3355236`).
+4. ☐ **Hash del commit (#1)** en `Hito2/MILESTONE_2.md:4` y `Hito1/MILESTONE_1.md:4`: el del commit de `main` que
+   se entrega; va en un commit pequeño posterior (un commit no puede contener su propio hash).
+5. ☐ **Entregar** en Aula Global `MILESTONE_2.md` + hash antes del viernes 11/12 a las 23:59.
+
+No hay que lanzar más evaluaciones: todo el notebook tiene salidas y los resultados están en `Hito2/results/`.
 
 | Bloque | Estado |
 |---|---|
 | 0 – entorno e índices | ☑ |
-| 1 – código sin LLM | ☑ hecho, **sin commit, pendiente de revisión de Alejandro** (ver §2, "Bloque 1") |
-| 2 – datos | ☑ hecho; traducciones aprobadas e incorporadas (48 = 24 EN + 24 ES); la revisión de `REVISION_BLOQUE2.md` es de Alejandro |
+| 1 – código sin LLM | ☑ hecho y commiteado por Alejandro (`16c7f09`) |
+| 2 – datos | ☑ hecho; traducciones aprobadas e incorporadas (48 = 24 EN + 24 ES); commiteado (`16c7f09`) |
 | 3 – recuperación | ☑ hecho el 10/12; ranker elegido: re-ranking top-30 |
 | 4 – generación en validación | ☑ hecho; **decidido por Alejandro (10/12): k = 5, prompt actual, umbral 0,579** |
 | 5 – evaluación final | ☑ hecho el 10/12 a las 21:00 (ver "Bloque 5") |
-| 6 – notebook + MILESTONE | ☑ hecho el 10/12 noche (ver "Bloque 6"); falta el hash (#1) tras el commit |
-| 7 – revisión → commit → entrega | ☐ **lo hace Alejandro** (10/12: "el commit lo haré cuando quiera"): revisión, commit, fusionar en `main`, hash en los MILESTONE, entregar. No proponer ni hacer el commit |
+| 6 – notebook + MILESTONE | ☑ hecho el 10/12 noche (ver "Bloque 6"); commiteado (`16c7f09`); falta el hash (#1) |
+| 6b – segundo juez y BERTScore (#10) | ☑ hecho el 10/12 noche (notebook §5.4), **sin commit** |
+| 7 – revisión → commit → entrega | ◐ **lo hace Alejandro** (10/12: "el commit lo haré cuando quiera"; no proponer ni hacer el commit): `16c7f09` hecho y publicado en `origin/mejoras-hito2-alejandro`; falta lo de "Qué falta para el Hito 2" |
 
-**Ficheros nuevos o cambiados sin commit** (10/12 noche): `Hito2/rag/{chatbot,eval_generation,chunking,dense,llm}.py`,
-`Hito2/rag/{rejudge,validation}.py` (nuevos), `Hito2/hito2_rag.ipynb` (ejecutado entero, con salidas),
-`Hito2/requirements_hito2.txt` (+ `lingua-language-detector`), `Hito2/colab/embed_corpus.py`,
-`Hito2/data/{qa_eval,judge_check}.*`, `Hito2/data/judge_check_contexto.md`,
-`Hito2/data/{val_answerable,val_answerable_raw,val_unanswerable}.jsonl`, `Hito2/data/judge_check*_v1.*`,
-`Hito2/results/` (generation_*, retrieval_metrics.csv, judge_sample*.csv, preguntas_traducidas.jsonl,
-validacion/), `Hito2/MILESTONE_2.md`, `Hito2/README_Hito2.md`.
-No versionar: este fichero y `REVISION_BLOQUE2.md`.
+**Commits**: los bloques 1–6 y la revisión manual nueva están en `16c7f09` ("hito2_alejandro", publicado en
+`origin/mejoras-hito2-alejandro`). Sin commit queda solo lo del paso 1 de arriba.
 
 ☑ Hecho (10/12): las 12 traducciones se añadieron a `qa_eval.jsonl` (24 EN + 24 ES pareadas) y se borró
 `qa_eval_es_nuevas.jsonl`.
@@ -352,7 +368,7 @@ Estado: ☐ pendiente · ◐ a medias · ☑ hecho. Tanda: **H2** = antes del Hi
 - ☑ **#9 Cobertura documental** (en el MILESTONE y §6: 46/48 = 96 %) explícita en la tabla del MILESTONE/informe, p. ej.:
   "Cobertura documental: 94 % (34/36 respondidas con cita a la base; 86 % citan la receta fuente)"
   (recalcular con los datos nuevos). Así se ven los 3 criterios de la Tabla 3. — H2
-- ◐ **#10 Sesgo del juez + BERTScore** (10.1 hecho: `python -m rag.rejudge`) (especificación de Alejandro):
+- ☑ **#10 Sesgo del juez + BERTScore** (hecho el 10/12 noche, adelantado de F; notebook §5.4, `rag/judge_compare.py`: gemma2:9b corrección 0,79 frente a 0,81, p = 0,53, κ 0,78; mismo punto ciego que qwen3:8b frente a la revisión manual; BERTScore Spearman 0,49 en EN, inútil en ES) (10.1: `python -m rag.rejudge`) (especificación de Alejandro):
   1. Separar el juez de la generación: función/script que lea `Hito2/results/generation_answerable.jsonl`
      (pregunta, referencia, raw_answer, context_ids), reconstruya el contexto desde
      `Hito1/data/corpus_foodcom.jsonl` con los context_ids y aplique `judge_correctness`, `judge_relevance`
@@ -441,12 +457,12 @@ Estado: ☐ pendiente · ◐ a medias · ☑ hecho. Tanda: **H2** = antes del Hi
    k, prompts, cobertura (#9), categorías de error (#2), IC, decisiones, ejemplos, instrucciones para
    reproducir (incluir Colab para el índice y la variable `UC3M_LLM_KEY`), uso de IA generativa, hash del
    commit (#1). Re-ejecutar el notebook entero con salidas visibles.
-7. ☐ **Revisión de Alejandro → commit** (lo hace él) → fusionar en `main` según decida el grupo →
+7. ◐ **Revisión de Alejandro → commit** (lo hace él; `16c7f09` hecho; falta §5.4 y decidir con el grupo frente a `origin/Jorge`) → fusionar en `main` según decida el grupo →
    entregar `MILESTONE_2.md` + hash en Aula Global.
 
 ### Tanda F (proyecto final, 11/01/2027)
-- #10.2–10.4: juez `gemma2:9b` en UC3M, BERTScore `xlm-roberta-large` en CPU, comparación de jueces, sesgo en
-  el informe.
+- ☑ #10.2–10.4: hechos el 10/12 (§5.4). Queda para F: un juicio de fidelidad que compruebe la receta de la que sale
+  cada dato (ninguno de los dos jueces ve las mezclas de recetas).
 - #15.3: ampliar platos ausentes a ~20.
 - #7: buscar por fragmento y pasar la receta entera, si el experimento lo justifica.
 - Interfaz de chat para la presentación.

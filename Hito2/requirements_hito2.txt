@@ -6,6 +6,8 @@ lingua-language-detector>=2.0  # idioma de la pregunta (y de la respuesta, en la
 langdetect>=1.0.9            # alternativa si lingua no esta instalado
 requests>=2.31               # LLM via API de Ollama (local o servidor UC3M)
 pandas>=2.0
+bert-score>=0.3.12         # BERTScore frente a la referencia (§5.4; descarga xlm-roberta-large)
+scipy>=1.10                  # correlación de Spearman (§5.4)
 nbformat>=5.9
 
 # LLM generador (pesos abiertos) y juez: servidor de la UC3M con la API de Ollama
