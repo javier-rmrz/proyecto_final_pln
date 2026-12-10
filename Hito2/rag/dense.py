@@ -128,6 +128,24 @@ class ChromaIndex:
         ]
 
 
+def load_cached_embeddings(cache_dir: str | pathlib.Path, name: str, chunks: list[Chunk]):
+    """Vectores precalculados en GPU (`Hito2/colab/embed_corpus.py`) para la coleccion
+    `name`, en el orden de `chunks`. Devuelve None si no hay cache o no coincide."""
+    import json
+
+    import numpy as np
+
+    cache_dir = pathlib.Path(cache_dir)
+    npy, meta = cache_dir / f"{name}.npy", cache_dir / f"{name}.jsonl"
+    if not (npy.exists() and meta.exists()):
+        return None
+    vecs = np.load(npy)
+    row = {json.loads(l)["chunk_id"]: i for i, l in enumerate(open(meta, encoding="utf-8"))}
+    if any(c.chunk_id not in row for c in chunks):
+        return None  # la cache es de otro corpus o de otro fragmentado
+    return vecs[[row[c.chunk_id] for c in chunks]]
+
+
 def build_index(
     embedder: Embedder,
     chunks: list[Chunk],
@@ -136,23 +154,30 @@ def build_index(
     rebuild: bool = False,
     block: int = 500,
     verbose: bool = False,
+    cache_dir: str | pathlib.Path | None = None,
 ) -> tuple[ChromaIndex, float]:
     """Crea (o reutiliza si ya esta completa) la coleccion. Devuelve (indice, segundos).
+
+    Si `cache_dir` tiene los vectores ya calculados en GPU para esta coleccion
+    (`Hito2/colab/embed_corpus.py`), los usa en lugar de codificar en local.
 
     Codifica por bloques de `block` fragmentos y los guarda al momento: si el proceso
     se corta (los modelos grandes tardan mas de una hora en CPU), al volver a llamarla
     continua con los fragmentos que faltan en lugar de empezar de cero."""
-    index = ChromaIndex(path, collection_name(embedder.model_name, variant))
+    name = collection_name(embedder.model_name, variant)
+    index = ChromaIndex(path, name)
     if rebuild and index.count():
         index.reset()
     if index.count() == len(chunks):
         return index, 0.0
     done = set(index.collection.get(include=[])["ids"]) if index.count() else set()
     todo = [c for c in chunks if c.chunk_id not in done]
+    cached = load_cached_embeddings(cache_dir, name, todo) if cache_dir else None
     t0 = time.perf_counter()
     for i in range(0, len(todo), block):
         part = todo[i : i + block]
-        index.add(part, embedder.encode_passages([c.text for c in part]))
+        vecs = cached[i : i + block] if cached is not None else embedder.encode_passages([c.text for c in part])
+        index.add(part, vecs)
         if verbose:
             print(f"  {embedder.model_name}: {len(done) + i + len(part)}/{len(chunks)} "
                   f"({(time.perf_counter() - t0) / 60:.1f} min)", flush=True)
