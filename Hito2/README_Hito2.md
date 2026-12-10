@@ -110,7 +110,7 @@ servir o conservar. Revisión manual de las 36, leyendo cada una junto a su rece
   salsa completa) y qa20 (cantidad de asiago).
 - **Traducidas al español (12)**: qa01, qa02, qa04, qa05, qa09, qa12, qa14, qa16, qa22, qa23,
   qa26 y qa34, traducidas a mano (la traducción automática de `qwen3:8b` cambiaba nombres de
-  platos e ingredientes, p. ej. *grouper* → *lubina*).
+  platos e ingredientes, por ejemplo, traducía *grouper* como *lubina*).
 
 **Preguntas sin respuesta en la colección (`unanswerable.jsonl`).** 16 preguntas escritas a mano,
 8 en inglés y 8 en español: 8 fuera de dominio (pasaporte, Mundial 2010, renta, DNI…) y 8 sobre
