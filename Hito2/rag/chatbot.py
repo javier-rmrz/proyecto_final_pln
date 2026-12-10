@@ -20,9 +20,10 @@ Requisitos funcionales de la aplicacion A y como se cumplen:
           a contestar exactamente con el mensaje de "no lo se".
   3. "Las respuestas deben estar en el mismo idioma que la pregunta": se detecta el
      idioma de la pregunta (langdetect) y se le indica al LLM de forma explicita;
-     el mensaje de "no lo se" tambien va en ese idioma. El modelo de embeddings es
-     multilingue, asi que una pregunta en espanol se busca tal cual contra las
-     recetas en ingles (opcionalmente se puede traducir la consulta antes).
+     el mensaje de "no lo se" tambien va en ese idioma. Para buscar, la pregunta se
+     traduce al ingles con el mismo LLM (`translate_queries`), porque sin traducir la
+     recuperacion en espanol es mucho peor. La respuesta se genera con la pregunta
+     original.
 """
 
 from __future__ import annotations
@@ -83,13 +84,39 @@ def detect_language(text: str) -> str:
         return "en"
 
 
-TRANSLATE_PROMPT = """Translate the user's cooking question into English for a recipe search engine. Keep dish names, ingredients and quantities. Output only the English translation, nothing else."""
+# No se dice que la pregunta sea de cocina: si no, ante preguntas de otro tema el
+# modelo no traduce y contesta con una excusa.
+TRANSLATE_PROMPT = """Translate the user's question into English. It will be used as the query of a recipe search engine. Keep dish names, ingredients and quantities. Translate it even if it is not about cooking. Output only the English translation, with no introduction, quotes or comments."""
+
+# Introducciones del tipo "Here is the translation:".
+_TRANSLATION_PREAMBLE = re.compile(
+    r"^\s*(here is|here's|sure|the translation|translation|english translation)\b[^:\n]*:\s*",
+    re.IGNORECASE,
+)
+
+
+def clean_translation(text: str) -> str:
+    """Quita la introduccion, las lineas sobrantes y las comillas de la traduccion."""
+    text = _TRANSLATION_PREAMBLE.sub("", text.strip())
+    lines = [l.strip() for l in text.splitlines() if l.strip()]
+    text = lines[0] if lines else ""
+    return text.strip().strip('"“”\'').strip()
 
 
 def translate_to_english(question: str, llm) -> tuple[str, float]:
     """Traduce la pregunta al ingles (idioma del corpus) solo para la RECUPERACION."""
     text, info = llm.chat(TRANSLATE_PROMPT, question)
-    return text.strip().strip('"'), info["latency_s"]
+    return clean_translation(text) or question, info["latency_s"]
+
+
+def build_context(doc_ids: list[str], doc_texts: dict[str, str], max_words: int = 350) -> str:
+    """Contexto del LLM: cada receta con su id, cortada a `max_words` palabras.
+    El juez la usa para reconstruir el contexto de una respuesta guardada."""
+    parts = []
+    for d in doc_ids:
+        words = doc_texts[d].split(" ")
+        parts.append(f"[{chunk_id(d)}]\n" + " ".join(words[:max_words]))
+    return "\n\n".join(parts)
 
 
 def refusal_message(lang: str) -> str:
@@ -125,9 +152,9 @@ def is_refusal(answer: str, lang: str = "en") -> bool:
 @dataclass
 class RAGConfig:
     k_docs: int = 5                  # fragmentos (= recetas) en el contexto
-    min_score: float = 0.80          # umbral de similitud coseno (calibrado en el notebook)
-    max_words_per_doc: int = 350
-    translate_queries: bool = False  # traducir al ingles las preguntas en otro idioma
+    min_score: float = 0.579         # umbral de similitud coseno (calibrado en el notebook)
+    max_words_per_doc: int = 350     # palabras por receta en el contexto (se cortan el 2,1 %)
+    translate_queries: bool = True   # traducir al ingles las preguntas en otro idioma para buscar
 
 
 class RAGChatbot:
@@ -150,12 +177,7 @@ class RAGChatbot:
         return self.doc_texts[doc_id].splitlines()[0].strip()
 
     def build_context(self, doc_ids: list[str]) -> str:
-        parts = []
-        for d in doc_ids:
-            words = self.doc_texts[d].split(" ")
-            text = " ".join(words[: self.cfg.max_words_per_doc])
-            parts.append(f"[{chunk_id(d)}]\n{text}")
-        return "\n\n".join(parts)
+        return build_context(doc_ids, self.doc_texts, self.cfg.max_words_per_doc)
 
     def answer(self, question: str) -> dict:
         t0 = time.perf_counter()
@@ -163,8 +185,10 @@ class RAGChatbot:
         search_query, t_tr = question, 0.0
         if lang != "en" and self.cfg.translate_queries:
             search_query, t_tr = translate_to_english(question, self.llm)
-        best_score = self.dense.search(search_query, 1)[0][1]
-        doc_ids = [d for d, _ in self.ranker.search(search_query, self.cfg.k_docs)]
+        ranked = self.ranker.search(search_query, self.cfg.k_docs)
+        doc_ids = [d for d, _ in ranked]
+        # Coseno del mejor fragmento; si el ranker es el denso, sale de la misma busqueda.
+        best_score = ranked[0][1] if self.ranker is self.dense else self.dense.search(search_query, 1)[0][1]
         t_ret = time.perf_counter() - t0
 
         out = {

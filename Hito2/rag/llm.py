@@ -41,7 +41,7 @@ class LLMClient:
     api_key: str | None = None
     temperature: float = 0.0
     top_p: float = 0.9
-    num_ctx: int = 4096
+    num_ctx: int = 6144
     seed: int = 11235
     timeout: int = 300
     extra_options: dict = field(default_factory=dict)

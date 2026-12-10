@@ -11,8 +11,9 @@ del enunciado para la aplicacion A:
 Mas los otros dos requisitos funcionales: rechazo cuando no hay informacion y
 respuesta en el idioma de la pregunta.
 
-Juez: un LLM DISTINTO del generador (por defecto qwen3:32b en el servidor UC3M),
-para no evaluar al modelo con el mismo modelo.
+Juez: `qwen3:8b` en el servidor UC3M, de otra familia que el generador (`llama3.1:8b`).
+Como `qwen3:8b` tambien escribio las preguntas y las referencias, `rejudge` vuelve a
+juzgar las respuestas guardadas con un segundo juez, sin regenerarlas.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ import json
 import random
 import statistics
 
-from .chatbot import detect_language
+from .chatbot import build_context, detect_language, REFUSALS
 
 # ----------------------------------------------------------------------------
 # Construccion del conjunto de preguntas respondibles
@@ -87,6 +88,16 @@ FAITHFULNESS_SYSTEM = """You check whether a chatbot answer is supported by its 
 Split the ANSWER into its atomic factual claims about the recipes (ingredients, quantities, times, temperatures, steps). Ignore citations, greetings and the list of sources. For each claim decide if it is stated in, or directly follows from, the CONTEXT. The ANSWER may be written in another language (e.g. Spanish) while the CONTEXT is in English: a faithful translation of the CONTEXT counts as supported.
 Return JSON: {"claims": [{"claim": "...", "supported": true | false}]}"""
 
+# Variante que distingue las afirmaciones que contradicen el contexto (p. ej. qa01:
+# "no lleva queso" cuando la receta lleva cheddar).
+FAITHFULNESS_STRICT_SYSTEM = """You check whether a chatbot answer is supported by its CONTEXT (a set of recipes).
+Split the ANSWER into its atomic factual claims about the recipes (ingredients, quantities, times, temperatures, steps), including yes/no conclusions such as "the recipe does not include cheese". Ignore citations, greetings and the list of sources. For each claim decide:
+- "supported": it is stated in, or directly follows from, the CONTEXT;
+- "contradicted": the CONTEXT says the opposite (e.g. the answer says an ingredient or step is not in the recipe and the recipe has it, or a different quantity or time);
+- "unsupported": the CONTEXT does not say it.
+The ANSWER may be written in another language (e.g. Spanish) while the CONTEXT is in English: a faithful translation of the CONTEXT counts as supported.
+Return JSON: {"claims": [{"claim": "...", "verdict": "supported" | "contradicted" | "unsupported"}]}"""
+
 _VERDICT = {"correct": 1.0, "partial": 0.5, "incorrect": 0.0}
 
 
@@ -115,6 +126,17 @@ def judge_faithfulness(judge, context: str, answer: str) -> tuple[float | None, 
     if not claims:
         return None, []
     return sum(bool(c.get("supported")) for c in claims) / len(claims), claims
+
+
+def judge_faithfulness_strict(judge, context: str, answer: str) -> tuple[float | None, bool, list]:
+    """Como `judge_faithfulness`, pero marca tambien las contradicciones.
+    Devuelve (fraccion apoyada, hay alguna contradiccion, afirmaciones)."""
+    claims = _json(judge, FAITHFULNESS_STRICT_SYSTEM, f"CONTEXT:\n{context}\n\nANSWER:\n{answer}").get("claims", [])
+    if not claims:
+        return None, False, []
+    verdicts = [str(c.get("verdict", "")).lower() for c in claims]
+    return (sum(v == "supported" for v in verdicts) / len(claims),
+            any(v == "contradicted" for v in verdicts), claims)
 
 
 # ----------------------------------------------------------------------------
@@ -159,11 +181,58 @@ def run_unanswerable(bot, items: list[dict]) -> list[dict]:
 
 def error_source(row: dict) -> str | None:
     """Para una pregunta respondible que falla (no es del todo correcta o se abstiene):
-    'recuperacion' si la receta fuente no estaba en el contexto, 'generacion' si si
-    estaba y el LLM no la uso bien. None si la respuesta es correcta."""
+      - 'umbral'       : se respondio "no lo se" por el umbral, sin llamar al LLM;
+      - 'recuperacion' : la receta fuente no estaba en el contexto del LLM;
+      - 'generacion'   : la receta fuente estaba en el contexto y el LLM no la uso bien.
+    None si la respuesta es correcta."""
     if not row["refused"] and row.get("correctness", 0.0) >= 1.0:
         return None
+    if row.get("gated"):
+        return "umbral"
     return "generacion" if row["source_id"] in row["context_ids"] else "recuperacion"
+
+
+# ----------------------------------------------------------------------------
+# Segundo juez sobre las respuestas guardadas
+# ----------------------------------------------------------------------------
+
+def rejudge(rows: list[dict], judge, doc_texts: dict[str, str], max_words: int = 350,
+            strict_faithfulness: bool = True) -> list[dict]:
+    """Juzga de nuevo las respuestas de results/generation_answerable.jsonl con otro
+    juez. Las abstenciones puntuan igual que en `run_answerable`."""
+    out = []
+    for r in rows:
+        j = {"id": r["id"], "lang": r["lang"]}
+        if r["refused"]:
+            j.update(correctness=0.0, relevant=False, faithfulness=None, contradiction=False, claims=[])
+        else:
+            ctx = build_context(r["context_ids"], doc_texts, max_words)
+            j["correctness"] = judge_correctness(judge, r["question"], r["reference"], r["raw_answer"])
+            j["relevant"] = judge_relevance(judge, r["question"], r["raw_answer"])
+            if strict_faithfulness:
+                j["faithfulness"], j["contradiction"], j["claims"] = judge_faithfulness_strict(judge, ctx, r["raw_answer"])
+            else:
+                j["faithfulness"], j["claims"] = judge_faithfulness(judge, ctx, r["raw_answer"])
+        out.append(j)
+    return out
+
+
+def compare_judges(rows: list[dict], other: list[dict]) -> dict:
+    """Acuerdo por pregunta entre el juez original (campos de `rows`) y otro (`other`)."""
+    o = {x["id"]: x for x in other}
+    pairs = [(r, o[r["id"]]) for r in rows if r["id"] in o and not r["refused"]]
+    fiel = lambda f: f is not None and f >= 1.0
+    return {
+        "respuestas comparadas": len(pairs),
+        "correccion: mismo veredicto": sum(a.get("correctness") == b.get("correctness") for a, b in pairs),
+        "correccion media (original / segundo juez)": (
+            round(statistics.mean(r.get("correctness", 0.0) for r in rows), 3),
+            round(statistics.mean(x.get("correctness", 0.0) for x in other), 3)),
+        "relevancia: mismo veredicto": sum(bool(a.get("relevant")) == bool(b.get("relevant")) for a, b in pairs),
+        "fidelidad (100 % apoyada): mismo veredicto": sum(fiel(a.get("faithfulness")) == fiel(b.get("faithfulness")) for a, b in pairs),
+        "discrepan en correccion": [a["id"] for a, b in pairs if a.get("correctness") != b.get("correctness")],
+        "con contradiccion (segundo juez)": [b["id"] for _, b in pairs if b.get("contradiction")],
+    }
 
 
 # ----------------------------------------------------------------------------
@@ -249,19 +318,66 @@ def summarize(answerable: list[dict], unanswerable: list[dict]) -> dict:
         # Requisito 2: no responder si no hay informacion
         "Abstencion: dice 'no lo se' sin informacion en la base (%)": _pct(r["refused"] for r in unanswerable),
         "Abstencion: ...de ellas por el umbral, sin LLM (%)": _pct(r["gated"] for r in unanswerable),
+        "Abstencion: ...con la frase exacta de 'no lo se' (%)": _pct(
+            r["gated"] or any(m.rstrip(".").lower() in r["raw_answer"].lower() for m in REFUSALS.values())
+            for r in unanswerable),
         "Abstencion indebida en respondibles (%)": _pct(r["refused"] for r in ans),
+        "Abstencion indebida: ...de ellas por el umbral (n)": sum(r["refused"] and r["gated"] for r in ans),
+        # Cobertura documental: respondidas con al menos una cita valida
+        "Cobertura documental: respondidas con cita a la base (%)": _pct(
+            (not r["refused"]) and bool(r["cited_ids"]) for r in ans),
         # Requisito 3: idioma de la pregunta
         "Idioma: respuesta en el idioma de la pregunta (%)": _pct(r["answer_lang"] == r["lang"] for r in ans + unanswerable),
+        # Sin las abstenciones por umbral, que son una frase fija
+        "Idioma: ...solo respuestas escritas por el LLM (%)": _pct(
+            r["answer_lang"] == r["lang"] for r in ans + unanswerable if not r["gated"]),
         # Calidad (juez LLM)
         "Fidelidad media, FactScore (0-1)": round(statistics.mean(faith), 3) if faith else float("nan"),
         "Fidelidad: respuestas 100 % apoyadas (%)": _pct(f == 1.0 for f in faith) if faith else float("nan"),
         "Relevancia (%)": _pct(r.get("relevant", False) for r in answered) if judged else float("nan"),
         "Correccion frente a la referencia (0-1)": round(statistics.mean(r.get("correctness", 0.0) for r in ans), 3) if judged else float("nan"),
         "Fuente en el contexto (%)": _pct(r["source_id"] in r["context_ids"] for r in ans),
-        "Fallos por recuperacion / por generacion": f"{errors.count('recuperacion')} / {errors.count('generacion')}" if judged else "-",
+        "Fallos por recuperacion / generacion / umbral": (
+            f"{errors.count('recuperacion')} / {errors.count('generacion')} / {errors.count('umbral')}" if judged else "-"),
         # Tiempo de respuesta
         "Tiempo total medio (s)": round(statistics.mean(times), 2),
         "Tiempo total p50 / p90 (s)": f"{_q(times, .5):.2f} / {_q(times, .9):.2f}",
         "Generacion media (s)": round(statistics.mean(gen_times), 2) if gen_times else float("nan"),
         "Recuperacion media (s)": round(statistics.mean(r["t_retrieval"] for r in ans), 3),
     }
+
+
+# ----------------------------------------------------------------------------
+# Intervalos de confianza (bootstrap sobre las preguntas)
+# ----------------------------------------------------------------------------
+
+def bootstrap_ci(values, n_boot: int = 10_000, seed: int = 2026, alpha: float = 0.05) -> tuple[float, float, float]:
+    """Media e intervalo de confianza (bootstrap de percentiles sobre las preguntas)."""
+    xs = [float(v) for v in values]
+    if not xs:
+        return float("nan"), float("nan"), float("nan")
+    rng = random.Random(seed)
+    n = len(xs)
+    means = sorted(sum(xs[rng.randrange(n)] for _ in range(n)) / n for _ in range(n_boot))
+    lo, hi = means[int(alpha / 2 * n_boot)], means[int((1 - alpha / 2) * n_boot) - 1]
+    return statistics.mean(xs), lo, hi
+
+
+def bootstrap_table(answerable: list[dict], n_boot: int = 10_000, seed: int = 2026) -> list[dict]:
+    """Media [IC 95 %] por idioma de las metricas por pregunta de las respondibles."""
+    metrics = {
+        "Correccion (0-1)": lambda r: r.get("correctness", 0.0),
+        "Fuente en el contexto": lambda r: r["source_id"] in r["context_ids"],
+        "Cita la receta fuente": lambda r: r["source_id"] in r["cited_ids"],
+        "Fidelidad (respondidas)": lambda r: r.get("faithfulness"),
+    }
+    rows = []
+    for name, f in metrics.items():
+        row = {"metrica": name}
+        for lang in ("en", "es", "todas"):
+            vals = [f(r) for r in answerable if lang == "todas" or r["lang"] == lang]
+            vals = [v for v in vals if v is not None]
+            m, lo, hi = bootstrap_ci(vals, n_boot, seed)
+            row[lang] = f"{m:.2f} [{lo:.2f}, {hi:.2f}] (n={len(vals)})"
+        rows.append(row)
+    return rows

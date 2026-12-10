@@ -1,9 +1,14 @@
 método,R@5 en,R@10 en,MRR@10 en,ms/consulta en,R@5 es,R@10 es,MRR@10 es,ms/consulta es
-TF-IDF + coseno (baseline Hito 1),0.5294,0.5294,0.4167,14,0.0,0.0,0.0,17
-BM25 (baseline Hito 1),0.5294,0.5882,0.3933,40,0.0,0.0,0.0,22
-Densa multilingual-e5-base,0.5882,0.7647,0.5268,59,0.1471,0.1471,0.0941,56
-Densa bge-m3,0.7059,0.7647,0.5616,156,0.3235,0.3529,0.2328,158
-Híbrida RRF: BM25 + multilingual-e5-base,0.6176,0.7059,0.4844,110,0.0882,0.2059,0.0508,96
-Híbrida RRF: BM25 + bge-m3,0.6471,0.7059,0.5071,207,0.2059,0.3529,0.1166,196
-Densa bge-m3 + re-ranking (cross-encoder),0.7941,0.8824,0.6272,1384,0.1765,0.2941,0.0996,1585
-Densa bge-m3 + traducción de la consulta (es→en),0.7059,0.7647,0.5616,153,0.6176,0.7647,0.5218,155
+TF-IDF + coseno (baseline Hito 1),0.5294,0.5294,0.4167,10,0.0,0.0,0.0,11
+BM25 (baseline Hito 1),0.5294,0.5882,0.3929,20,0.0,0.0,0.0,11
+Densa multilingual-e5-base,0.5882,0.7647,0.5268,141,0.1765,0.2059,0.1279,18
+Densa bge-m3,0.7059,0.7647,0.5616,34,0.3235,0.3529,0.2328,29
+Híbrida RRF: BM25 + multilingual-e5-base,0.6176,0.7353,0.4859,53,0.0882,0.2059,0.0493,41
+Híbrida RRF: BM25 + bge-m3,0.6471,0.7059,0.5086,62,0.2059,0.3529,0.1023,51
+Densa bge-m3 + re-ranking (cross-encoder),0.7941,0.8824,0.6272,107,0.1765,0.2941,0.1049,112
+Densa bge-m3 + traducción de la consulta (es→en),0.7059,0.7647,0.5616,30,0.6176,0.7647,0.5222,29
+Densa bge-m3 + traducción limpia,0.7059,0.7647,0.5616,27,0.6176,0.7647,0.5134,26
+"Híbrida RRF: BM25 + bge-m3, consulta traducida",0.6471,0.7059,0.5086,59,0.5882,0.6765,0.4914,61
+Densa bge-m3 + traducción + re-ranking (30),0.7941,0.8824,0.6272,114,0.7353,0.8824,0.5702,113
+Densa bge-m3 + traducción + re-ranking (15),0.7059,0.8235,0.584,69,0.6471,0.7353,0.5192,66
+Densa bge-m3 + traducción con gemma2:9b,0.7059,0.7647,0.5616,32,0.6176,0.7059,0.4956,30

@@ -7,9 +7,7 @@ Cada receta del corpus tiene la forma:
     Ingredients: a, b, c, ...
     Instructions: Paso 1. Paso 2. ...
 
-Los modelos de embeddings tienen un limite de contexto (256-512 sub-palabras), y
-una receta larga (p99 = 424 palabras, maximo 1.189) quedaria truncada. Por eso se
-fragmenta asi:
+`chunk_document` fragmenta una receta asi (no se usa en el sistema final, ver abajo):
 
   - Se parte el texto en frases (y en lineas: titulo, ingredientes, instrucciones).
   - Se agrupan frases consecutivas hasta `max_words` palabras.
@@ -20,9 +18,9 @@ fragmenta asi:
 
 Decision del grupo (ver MILESTONE_1): la unidad de indexacion es la RECETA COMPLETA,
 un unico fragmento `<doc_id>_c00` (`whole_documents`). Las recetas son cortas (mediana
-109 palabras, p99 424) y casi todas caben en un fragmento de 200-400 palabras.
-`chunk_document` (fragmentos de ~300 palabras) se mantiene para COMPROBAR en el
-notebook que partir las pocas recetas largas no mejora la recuperacion.
+109 palabras, p99 424) y con `BAAI/bge-m3` (maximo 8.192 tokens) no se trunca ninguna.
+El Hito 2 mantiene la misma unidad que el baseline del Hito 1. `chunk_document` y
+`chunk_corpus` se dejan para probar fragmentos mas pequenos.
 """
 
 from __future__ import annotations
