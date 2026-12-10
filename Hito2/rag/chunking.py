@@ -7,9 +7,15 @@ Cada receta del corpus tiene la forma:
     Ingredients: a, b, c, ...
     Instructions: Paso 1. Paso 2. ...
 
-Los modelos de embeddings tienen un limite de contexto (256-512 sub-palabras), y
-una receta larga (p99 = 424 palabras, maximo 1.189) quedaria truncada. Por eso se
-fragmenta asi:
+Unidad de indexacion (decision del grupo, ver MILESTONE_1): la RECETA COMPLETA, un
+unico fragmento `<doc_id>_c00` (`whole_documents`). Las recetas son cortas (mediana
+109 palabras, p99 424, maximo 1.189) y `BAAI/bge-m3` admite 8.192 tokens, asi que no
+se trunca ninguna; las indicaciones del Hito 2 piden ademas la misma unidad que el
+Hito 1.
+
+`chunk_document` / `chunk_corpus` sirven para el EXPERIMENTO que justifica esa
+decision: comparar la receta completa con fragmentos de ~200 y ~100 palabras
+(colecciones `bge-m3-c200` y `bge-m3-c100`). El fragmentado es:
 
   - Se parte el texto en frases (y en lineas: titulo, ingredientes, instrucciones).
   - Se agrupan frases consecutivas hasta `max_words` palabras.
@@ -17,12 +23,6 @@ fragmenta asi:
     (solapamiento) para no cortar un paso por la mitad.
   - Cada fragmento que no es el primero empieza con el TITULO de la receta, para que
     no pierda de que plato habla ("Bake 20 minutes" no dice nada por si solo).
-
-Decision del grupo (ver MILESTONE_1): la unidad de indexacion es la RECETA COMPLETA,
-un unico fragmento `<doc_id>_c00` (`whole_documents`). Las recetas son cortas (mediana
-109 palabras, p99 424) y casi todas caben en un fragmento de 200-400 palabras.
-`chunk_document` (fragmentos de ~300 palabras) se mantiene para COMPROBAR en el
-notebook que partir las pocas recetas largas no mejora la recuperacion.
 """
 
 from __future__ import annotations
@@ -99,7 +99,7 @@ def chunk_corpus(docs: list[dict], **kwargs) -> list[Chunk]:
 
 
 def whole_documents(docs: list[dict]) -> list[Chunk]:
-    """Variante SIN fragmentar (un 'fragmento' por receta), para comparar."""
+    """Receta completa como un unico fragmento `<doc_id>_c00` (unidad de indexacion)."""
     return [
         Chunk(f"{d['doc_id']}_c00", d["doc_id"], d["text"].splitlines()[0].strip(), d["text"], 0)
         for d in docs

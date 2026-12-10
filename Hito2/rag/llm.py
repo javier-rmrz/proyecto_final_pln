@@ -44,6 +44,7 @@ class LLMClient:
     num_ctx: int = 4096
     seed: int = 11235
     timeout: int = 300
+    retries: int = 3  # reintentos ante cortes de conexion, timeouts y 5xx/429 (10, 30, 90 s)
     extra_options: dict = field(default_factory=dict)
 
     def chat(self, system: str, user: str, json_mode: bool = False) -> tuple[str, dict]:
@@ -78,15 +79,31 @@ class LLMClient:
 
             urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-        t0 = time.perf_counter()
-        resp = requests.post(
-            f"{self.base_url}/api/chat",
-            json=payload,
-            headers=headers,
-            timeout=self.timeout,
-            verify=verify,
-        )
-        resp.raise_for_status()
+        # El servidor compartido a veces corta la conexion o responde 5xx/429 cuando esta
+        # cargado: se reintenta con espera creciente para que una evaluacion larga no se
+        # pierda por una peticion. La latencia es la del intento que funciona.
+        for attempt in range(self.retries + 1):
+            t0 = time.perf_counter()
+            try:
+                resp = requests.post(
+                    f"{self.base_url}/api/chat",
+                    json=payload,
+                    headers=headers,
+                    timeout=self.timeout,
+                    verify=verify,
+                )
+                if resp.status_code in (429, 500, 502, 503, 504) and attempt < self.retries:
+                    raise requests.HTTPError(f"HTTP {resp.status_code}", response=resp)
+                resp.raise_for_status()
+                break
+            except (requests.ConnectionError, requests.Timeout, requests.HTTPError) as err:
+                status = getattr(getattr(err, "response", None), "status_code", None)
+                retryable = status is None or status in (429, 500, 502, 503, 504)
+                if not retryable or attempt == self.retries:
+                    raise
+                wait = 10 * 3 ** attempt
+                print(f"[LLMClient] {self.model}: {err!r}; reintento {attempt + 1}/{self.retries} en {wait} s", flush=True)
+                time.sleep(wait)
         data = resp.json()
         info = {
             "latency_s": time.perf_counter() - t0,

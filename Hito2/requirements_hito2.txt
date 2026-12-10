@@ -2,11 +2,12 @@
 #   pip install -r ../Hito1/requirements_hito1.txt -r requirements_hito2.txt
 sentence-transformers>=5.0   # sentence embeddings y cross-encoder (reranker)
 chromadb>=1.0                # base de datos vectorial persistente
-langdetect>=1.0.9            # idioma de la pregunta (y de la respuesta, en la evaluacion)
+lingua-language-detector>=2.0  # idioma de la pregunta (y de la respuesta, en la evaluacion)
+langdetect>=1.0.9            # alternativa si lingua no esta instalado
 requests>=2.31               # LLM via API de Ollama (local o servidor UC3M)
 pandas>=2.0
 nbformat>=5.9
 
-# LLM generador (pesos abiertos), en local con Ollama:
-#   ollama pull llama3.1:8b
-# o el mismo modelo en el servidor de la UC3M (ver notebook, seccion 0).
+# LLM generador (pesos abiertos) y juez: servidor de la UC3M con la API de Ollama
+# (clave en la variable de entorno UC3M_LLM_KEY; ver notebook, seccion 0).
+# Alternativa en local con Ollama: ollama pull llama3.1:8b
